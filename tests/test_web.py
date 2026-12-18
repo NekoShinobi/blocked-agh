@@ -81,3 +81,27 @@ def test_adguard_login_failure(load_app, upstream, route):
         json={"name": "test_admin", "password": "test_password"},
     )
     upstream.get.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "ntfy_url, expected",
+    [
+        ("https://ntfy.example.com", "https://ntfy.example.com/"),
+        ("https://ntfy.example.com/", "https://ntfy.example.com/"),
+        (None, "https://ntfy.sh/"),
+    ],
+)
+def test_request_unblock_posts_to_configured_ntfy_url(load_app, upstream, monkeypatch, ntfy_url, expected):
+    if ntfy_url is None:
+        monkeypatch.delenv("NTFY_URL")
+    else:
+        monkeypatch.setenv("NTFY_URL", ntfy_url)
+    upstream.post.return_value.__aenter__.return_value.status = 200
+
+    with TestClient(load_app()) as client:
+        response = client.post("/api/request_unblock", json={"url": "example.test"})
+
+    assert response.status_code == 200
+    upstream.post.assert_called_once()
+    assert upstream.post.call_args.args == (expected,)
+    assert upstream.post.call_args.kwargs["headers"] == {"Authorization": "Bearer test_token"}
