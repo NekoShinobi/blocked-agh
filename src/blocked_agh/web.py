@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+from urllib.parse import urlsplit
 
 import aiohttp
 
@@ -456,7 +457,18 @@ async def get_agh_token(session):
 async def check_url(request):
     data = await request.json()
     url = data.get("url", "")
-    url = url.lstrip("https://").lstrip("http://")
+    if not isinstance(url, str):
+        return JSONResponse({"error": "Invalid URL"}, status_code=400)
+
+    url = url.strip()
+    if not url.lower().startswith(("http://", "https://", "//")):
+        url = "//" + url
+    try:
+        hostname = urlsplit(url).hostname
+    except ValueError:
+        hostname = None
+    if not hostname:
+        return JSONResponse({"error": "Invalid URL"}, status_code=400)
 
     async with aiohttp.ClientSession() as session:
         agh_token = await get_agh_token(session)
@@ -464,15 +476,15 @@ async def check_url(request):
             return JSONResponse({"error": "Failed to authenticate with AdGuard Home"}, status_code=500)
         async with session.get(
             f"{ADGUARDHOME_URL}/control/filtering/check_host",
-            params={"name": url, "qtype": "A"},
+            params={"name": hostname, "qtype": "A"},
             cookies={"agh_session": agh_token},
         ) as resp:
             if resp.status != 200:
                 return JSONResponse({"error": f"Failed to check URL: {resp.text}"}, status_code=500)
             result = await resp.json()
-            logger.info(f"URL {url} check result: {result}")
+            logger.info(f"URL {hostname} check result: {result}")
 
-    return JSONResponse({"url": url, "status": result["reason"], "result": result})
+    return JSONResponse({"url": hostname, "status": result["reason"], "result": result})
 
 
 async def request_unblock(request):
