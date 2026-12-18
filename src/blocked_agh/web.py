@@ -15,7 +15,7 @@ ADGUARDHOME_URL = os.getenv("ADGUARDHOME_URL", "")
 ADGUARDHOME_USER = os.getenv("ADGUARDHOME_USER", "admin")
 ADGUARDHOME_PASS = os.getenv("ADGUARDHOME_PASS", "")
 
-NTFY_URL = os.getenv("NTFY_URL", "https://ntfy.urfmode.moe")
+NTFY_URL = os.getenv("NTFY_URL", "https://ntfy.sh").rstrip("/")
 NTFY_TOKEN = os.getenv("NTFY_TOKEN", "")
 NTFY_TOPIC = os.getenv("NTFY_TOPIC", "UnblockRequests")
 
@@ -494,7 +494,7 @@ async def request_unblock(request):
     # First make a notification to ntfy with NTFY_TOKEN on NTFY_TOPIC with a button that calls unblock_url endpoint.
     async with aiohttp.ClientSession() as session:
         async with session.post(
-            "https://ntfy.urfmode.moe/",
+            f"{NTFY_URL}/",
             headers={"Authorization": f"Bearer {NTFY_TOKEN}"},
             data=json.dumps(
                 {
