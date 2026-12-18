@@ -1,9 +1,10 @@
+from unittest.mock import AsyncMock
+
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 from httpx import ASGITransport, AsyncClient
-
-from blocked_agh import web as blocked
+from starlette.testclient import TestClient
 
 
 @pytest.mark.asyncio
@@ -11,7 +12,7 @@ from blocked_agh import web as blocked
 @pytest.mark.parametrize(
     "prefix, suffix", [("", ""), ("http://", ""), ("https://", ""), ("https://", ":8443/path?q=1#top")]
 )
-async def test_check_url_preserves_hostname(monkeypatch, host, prefix, suffix):
+async def test_check_url_preserves_hostname(load_app, monkeypatch, host, prefix, suffix):
     queries = []
 
     async def login(request):  # noqa: RUF029
@@ -28,8 +29,8 @@ async def test_check_url_preserves_hostname(monkeypatch, host, prefix, suffix):
     adguard.router.add_get("/control/filtering/check_host", check_host)
 
     async with TestServer(adguard) as server:
-        monkeypatch.setattr(blocked, "ADGUARDHOME_URL", str(server.make_url("/")).rstrip("/"))
-        async with AsyncClient(transport=ASGITransport(app=blocked.app), base_url="http://test") as client:
+        monkeypatch.setenv("ADGUARDHOME_URL", str(server.make_url("/")).rstrip("/"))
+        async with AsyncClient(transport=ASGITransport(app=load_app()), base_url="http://test") as client:
             response = await client.post("/api/checkurl", json={"url": prefix + host + suffix})
 
     assert response.status_code == 200
@@ -39,8 +40,44 @@ async def test_check_url_preserves_hostname(monkeypatch, host, prefix, suffix):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("url", [None, "", "https://", "http://[invalid"])
-async def test_check_url_rejects_missing_or_invalid_hostname(url):
-    async with AsyncClient(transport=ASGITransport(app=blocked.app), base_url="http://test") as client:
+async def test_check_url_rejects_missing_or_invalid_hostname(load_app, upstream, url):
+    async with AsyncClient(transport=ASGITransport(app=load_app()), base_url="http://test") as client:
         response = await client.post("/api/checkurl", json={"url": url})
 
     assert response.status_code == 400
+    upstream.post.assert_not_called()
+
+
+def test_homepage(load_app, upstream):
+    with TestClient(load_app()) as client:
+        response = client.get("/")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert "<h1>URL Checker</h1>" in response.text
+    assert "https://blocked.test/image.jpg" in response.text
+
+
+@pytest.mark.parametrize("variable", ["ADGUARDHOME_URL", "ADGUARDHOME_PASS", "NTFY_TOKEN"])
+def test_startup_rejects_missing_configuration(load_app, monkeypatch, variable):
+    monkeypatch.delenv(variable)
+    with pytest.raises(ValueError, match="required environment variables are missing"):
+        load_app()
+
+
+@pytest.mark.parametrize("route", ["/api/checkurl", "/api/unblock_url"])
+def test_adguard_login_failure(load_app, upstream, route):
+    login = upstream.post.return_value.__aenter__.return_value
+    login.status = 401
+    login.text = AsyncMock(return_value="Invalid credentials")
+
+    with TestClient(load_app()) as client:
+        response = client.post(route, json={"url": "example.test"})
+
+    assert response.status_code == 500
+    assert response.json() == {"error": "Failed to authenticate with AdGuard Home"}
+    upstream.post.assert_called_once_with(
+        "https://adguard.test/control/login",
+        json={"name": "test_admin", "password": "test_password"},
+    )
+    upstream.get.assert_not_called()
