@@ -17,7 +17,7 @@ def upstream(monkeypatch):
 
 
 @pytest.fixture
-def load_app(monkeypatch, upstream):
+def load_app(monkeypatch):
     monkeypatch.setenv("ADGUARDHOME_URL", "https://adguard.test")
     monkeypatch.setenv("ADGUARDHOME_USER", "test_admin")
     monkeypatch.setenv("ADGUARDHOME_PASS", "test_password")
