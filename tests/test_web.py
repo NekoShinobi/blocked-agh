@@ -1,8 +1,9 @@
 from unittest.mock import AsyncMock
 
+import aiohttp
 import pytest
 from aiohttp import web
-from aiohttp.test_utils import TestServer
+from aiohttp.test_utils import TestServer, unused_port
 from httpx import ASGITransport, AsyncClient
 from starlette.testclient import TestClient
 
@@ -81,6 +82,46 @@ def test_adguard_login_failure(load_app, upstream, route):
         json={"name": "test_admin", "password": "test_password"},
     )
     upstream.get.assert_not_called()
+
+
+@pytest.mark.parametrize("route", ["/api/checkurl", "/api/unblock_url"])
+def test_adguard_unreachable(load_app, monkeypatch, caplog, route):
+    # Nothing listens on this port, so aiohttp raises a real connection error.
+    monkeypatch.setenv("ADGUARDHOME_URL", f"http://127.0.0.1:{unused_port()}")
+
+    with TestClient(load_app()) as client:
+        response = client.post(route, json={"url": "example.test"})
+
+    assert response.status_code == 500
+    assert response.json() == {"error": "Failed to communicate with AdGuard Home"}
+    assert "Request to AdGuard Home failed" in caplog.text
+    assert "ClientConnectorError" in caplog.text
+
+
+@pytest.mark.parametrize("error", [aiohttp.ClientConnectionError("secret-detail"), TimeoutError("secret-detail")])
+def test_ntfy_unreachable(load_app, upstream, caplog, error):
+    upstream.post.return_value.__aenter__.side_effect = error
+
+    with TestClient(load_app()) as client:
+        response = client.post("/api/request_unblock", json={"url": "example.test"})
+
+    assert response.status_code == 500
+    assert response.json() == {"error": "Failed to communicate with ntfy"}
+    assert "Request to ntfy failed" in caplog.text
+    assert "secret-detail" in caplog.text
+
+
+@pytest.mark.parametrize("value, shows_traceback", [(None, False), ("false", False), ("true", True)])
+def test_debug_mode_is_opt_in(load_app, monkeypatch, upstream, value, shows_traceback):
+    if value is not None:
+        monkeypatch.setenv("BLOCKED_AGH_DEBUG", value)
+    upstream.post.side_effect = RuntimeError("unexpected")
+
+    with TestClient(load_app(), raise_server_exceptions=False) as client:
+        response = client.post("/api/checkurl", json={"url": "example.test"})
+
+    assert response.status_code == 500
+    assert ("Traceback" in response.text) is shows_traceback
 
 
 @pytest.mark.parametrize(

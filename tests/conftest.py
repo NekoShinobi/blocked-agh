@@ -27,6 +27,7 @@ def load_app(monkeypatch):
     monkeypatch.setenv("BLOCKED_AGH_URL", "https://blocked.test")
     monkeypatch.setenv("BACKGROUND_IMAGE_URL", "https://blocked.test/image.jpg")
     monkeypatch.delenv("CORS_ALLOWED_ORIGINS", raising=False)
+    monkeypatch.delenv("BLOCKED_AGH_DEBUG", raising=False)
 
     # Startup configures the root logger and reads the environment on import.
     root = logging.getLogger()

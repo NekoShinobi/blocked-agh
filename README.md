@@ -124,6 +124,7 @@ All configuration is done through environment variables.
 | `NTFY_URL` | ntfy server URL | ⬜ | `https://ntfy.sh` |
 | `BACKGROUND_IMAGE_URL` | Background image URL (blank → gradient fallback) | ⬜ | — |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated list of allowed CORS origins | ⬜ | — |
+| `BLOCKED_AGH_DEBUG` | Development only: set to `true` to return full tracebacks to the browser on unhandled errors | ⬜ | `false` |
 | `UVICORN_PORT` | Port the app listens on inside the container | ⬜ | `8000` |
 
 ### Ports

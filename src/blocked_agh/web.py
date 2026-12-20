@@ -1,3 +1,4 @@
+import functools
 import json
 import logging
 import os
@@ -21,6 +22,9 @@ NTFY_TOPIC = os.getenv("NTFY_TOPIC", "UnblockRequests")
 
 BLOCKED_AGH_URL = os.getenv("BLOCKED_AGH_URL", "http://localhost:8000")
 BACKGROUND_IMAGE_URL = os.getenv("BACKGROUND_IMAGE_URL", "")
+
+# Development only: debug mode returns full tracebacks to the client on unhandled errors.
+DEBUG = os.getenv("BLOCKED_AGH_DEBUG", "").strip().lower() in {"1", "true", "yes", "on"}
 
 # CORS configuration - comma-separated list of allowed origins
 # Example: "http://localhost:3000,https://example.com,https://app.example.com"
@@ -359,6 +363,10 @@ async def homepage(request):  # noqa: RUF029
                     });
 
                     const data = await response.json();
+                    if (!response.ok) {
+                        showResult('Failed to check URL: ' + (data.error || 'Unknown error'), 'error');
+                        return;
+                    }
                     currentUrl = url;
 
                     if (data.status === 'NotFilteredNotFound') {
@@ -439,6 +447,23 @@ async def homepage(request):  # noqa: RUF029
     return HTMLResponse(html_content)
 
 
+def handle_upstream_errors(service):
+    """Log connection failures to `service` and return a short JSON error instead of raising."""
+
+    def decorator(endpoint):
+        @functools.wraps(endpoint)
+        async def wrapper(request):
+            try:
+                return await endpoint(request)
+            except (aiohttp.ClientError, TimeoutError):
+                logger.exception(f"Request to {service} failed")
+                return JSONResponse({"error": f"Failed to communicate with {service}"}, status_code=500)
+
+        return wrapper
+
+    return decorator
+
+
 async def get_agh_token(session):
     async with session.post(
         f"{ADGUARDHOME_URL}/control/login",
@@ -454,6 +479,7 @@ async def get_agh_token(session):
         return agh_session.value if agh_session else None
 
 
+@handle_upstream_errors("AdGuard Home")
 async def check_url(request):
     data = await request.json()
     url = data.get("url", "")
@@ -487,6 +513,7 @@ async def check_url(request):
     return JSONResponse({"url": hostname, "status": result["reason"], "result": result})
 
 
+@handle_upstream_errors("ntfy")
 async def request_unblock(request):
     data = await request.json()
     url = data.get("url", "")
@@ -532,6 +559,7 @@ async def request_unblock(request):
     )
 
 
+@handle_upstream_errors("AdGuard Home")
 async def unblock_url(request):
     data = await request.json()
     url = data.get("url", "")
@@ -566,7 +594,7 @@ async def unblock_url(request):
 
 
 app = Starlette(
-    debug=True,
+    debug=DEBUG,
     routes=[
         Route("/", homepage),
         Route("/api/checkurl", check_url, methods=["POST"]),
