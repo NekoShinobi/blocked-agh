@@ -4,7 +4,7 @@ import aiohttp
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer, unused_port
-from httpx import ASGITransport, AsyncClient
+from httpx2 import ASGITransport, AsyncClient
 from starlette.testclient import TestClient
 
 
@@ -16,12 +16,12 @@ from starlette.testclient import TestClient
 async def test_check_url_preserves_hostname(load_app, monkeypatch, host, prefix, suffix):
     queries = []
 
-    async def login(request):  # noqa: RUF029
+    async def login(request):  # ruff: ignore[unused-async]
         response = web.Response()
         response.set_cookie("agh_session", "test-session")
         return response
 
-    async def check_host(request):  # noqa: RUF029
+    async def check_host(request):  # ruff: ignore[unused-async]
         queries.append(dict(request.query))
         return web.json_response({"reason": "NotFilteredNotFound"})
 

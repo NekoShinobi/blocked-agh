@@ -21,7 +21,7 @@ jobs:
         python-version-file: ".python-version"
     - uses: pre-commit/action@v3.0.1
     - name: Install uv
-      uses: astral-sh/setup-uv@v10.3.3
+      uses: astral-sh/setup-uv@v10.4.2
     - name: Install the project
       run: uv sync --all-extras --dev
 
@@ -46,9 +46,9 @@ jobs:
       # https://github.com/sigstore/cosign-installer
       - name: Install cosign
         if: github.event_name != 'pull_request'
-        uses: sigstore/cosign-installer@v4.1.2
+        uses: sigstore/cosign-installer@v4.1.4
         with:
-          cosign-release: 'v3.1.4'
+          cosign-release: 'v3.1.7'
 
       - name: Setup Docker buildx
         uses: docker/setup-buildx-action@v4

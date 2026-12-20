@@ -55,9 +55,9 @@ logger.addHandler(sh)
 
 
 # The UI portion of this is mostly vibe-coded.
-async def homepage(request):  # noqa: RUF029
+async def homepage(request):  # ruff: ignore[unused-async]
     # CSS styles with dynamic background image
-    # ruff: disable[E501]
+    # ruff: disable[line-too-long]
     styles = f"""
         <style>
             :root {{
@@ -443,7 +443,7 @@ async def homepage(request):  # noqa: RUF029
     </body>
     </html>
     """
-    # ruff: enable[E501]
+    # ruff: enable[line-too-long]
     return HTMLResponse(html_content)
 
 
