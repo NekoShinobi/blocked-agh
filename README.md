@@ -67,8 +67,9 @@ services:
     container_name: blocked-agh
     restart: unless-stopped
     ports:
-      - "${PORT:-8000}:8000"
+      - "${PORT:-8000}:${UVICORN_PORT:-8000}"
     environment:
+      - UVICORN_PORT=${UVICORN_PORT:-8000}
       - ADGUARDHOME_URL=http://adguardhome:3000
       - ADGUARDHOME_USER=admin
       - ADGUARDHOME_PASS=your_password
@@ -129,8 +130,10 @@ All configuration is done through environment variables.
 
 Two settings control ports, and they do different things:
 
-- **`PORT`** is read by Docker Compose, not by the app. It selects the **host** port in `"${PORT:-8000}:8000"`. Set it in your shell or in a `.env` file next to your Compose file. This is usually the one you want.
-- **`UVICORN_PORT`** is read by the app. It selects the port it listens on **inside the container**. If you change it, add it to the container's environment and change the container side of the port mapping (the `8000` after the colon) to match.
+- **`PORT`** is read by Docker Compose, not by the app. It selects the **host** port, the one users connect to. This is usually the one you want.
+- **`UVICORN_PORT`** is read by the app. It selects the port it listens on **inside the container**. The Compose example uses the same value for the container side of the port mapping, so the two stay in sync.
+
+With the Compose example, set either one in your shell or in a `.env` file next to your Compose file. With `docker run`, set them yourself: `-p <host port>:<UVICORN_PORT> -e UVICORN_PORT=<UVICORN_PORT>`.
 
 `BLOCKED_AGH_URL` must match the address users reach, including the host port, because the ntfy "Unblock" button calls it. It does not follow `PORT` automatically. For example, to publish on port 9000:
 
