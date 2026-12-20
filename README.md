@@ -67,8 +67,9 @@ services:
     container_name: blocked-agh
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "${PORT:-8000}:${UVICORN_PORT:-8000}"
     environment:
+      - UVICORN_PORT=${UVICORN_PORT:-8000}
       - ADGUARDHOME_URL=http://adguardhome:3000
       - ADGUARDHOME_USER=admin
       - ADGUARDHOME_PASS=your_password
@@ -124,6 +125,29 @@ All configuration is done through environment variables.
 | `BACKGROUND_IMAGE_URL` | Background image URL (blank → gradient fallback) | ⬜ | — |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated list of allowed CORS origins | ⬜ | — |
 | `BLOCKED_AGH_DEBUG` | Development only: set to `true` to return full tracebacks to the browser on unhandled errors | ⬜ | `false` |
+| `UVICORN_PORT` | Port the app listens on inside the container | ⬜ | `8000` |
+
+### Ports
+
+Two settings control ports, and they do different things:
+
+- **`PORT`** is read by Docker Compose, not by the app. It selects the **host** port, the one users connect to. This is usually the one you want.
+- **`UVICORN_PORT`** is read by the app. It selects the port it listens on **inside the container**. The Compose example uses the same value for the container side of the port mapping, so the two stay in sync.
+
+With the Compose example, set either one in your shell or in a `.env` file next to your Compose file. With `docker run`, set them yourself: `-p <host port>:<UVICORN_PORT> -e UVICORN_PORT=<UVICORN_PORT>`.
+
+`BLOCKED_AGH_URL` must match the address users reach, including the host port, because the ntfy "Unblock" button calls it. It does not follow `PORT` automatically. For example, to publish on port 9000:
+
+```bash
+# .env
+PORT=9000
+```
+
+```yaml
+# compose.yml
+environment:
+  - BLOCKED_AGH_URL=http://your-server:9000
+```
 
 ### CORS
 
