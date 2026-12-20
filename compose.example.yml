@@ -5,7 +5,7 @@ services:
     container_name: blocked-agh
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "${PORT:-8000}:8000"
     environment:
       - ADGUARDHOME_URL=http://adguardhome:3000
       - ADGUARDHOME_USER=admin

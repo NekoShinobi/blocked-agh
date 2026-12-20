@@ -67,7 +67,7 @@ services:
     container_name: blocked-agh
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "${PORT:-8000}:8000"
     environment:
       - ADGUARDHOME_URL=http://adguardhome:3000
       - ADGUARDHOME_USER=admin
@@ -123,6 +123,27 @@ All configuration is done through environment variables.
 | `NTFY_URL` | ntfy server URL | ⬜ | `https://ntfy.sh` |
 | `BACKGROUND_IMAGE_URL` | Background image URL (blank → gradient fallback) | ⬜ | — |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated list of allowed CORS origins | ⬜ | — |
+| `UVICORN_PORT` | Port the app listens on inside the container | ⬜ | `8000` |
+
+### Ports
+
+Two settings control ports, and they do different things:
+
+- **`PORT`** is read by Docker Compose, not by the app. It selects the **host** port in `"${PORT:-8000}:8000"`. Set it in your shell or in a `.env` file next to your Compose file. This is usually the one you want.
+- **`UVICORN_PORT`** is read by the app. It selects the port it listens on **inside the container**. If you change it, add it to the container's environment and change the container side of the port mapping (the `8000` after the colon) to match.
+
+`BLOCKED_AGH_URL` must match the address users reach, including the host port, because the ntfy "Unblock" button calls it. It does not follow `PORT` automatically. For example, to publish on port 9000:
+
+```bash
+# .env
+PORT=9000
+```
+
+```yaml
+# compose.yml
+environment:
+  - BLOCKED_AGH_URL=http://your-server:9000
+```
 
 ### CORS
 
