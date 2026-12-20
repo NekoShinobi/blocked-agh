@@ -1,5 +1,5 @@
 # Define Python version as an argument
-ARG PYTHON_VERSION=3.13
+ARG PYTHON_VERSION=3.15
 
 ## Builder image with python and uv
 FROM python:${PYTHON_VERSION}-slim AS builder
